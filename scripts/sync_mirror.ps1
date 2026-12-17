@@ -74,10 +74,19 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 # 获取当前 Git 版本与工作区状态
+$prevPref = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
 $GitShortSha = (git -C $PaiemRoot rev-parse --short HEAD 2>$null)
-if ([string]::IsNullOrWhiteSpace($GitShortSha)) { $GitShortSha = "N/A" }
+if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($GitShortSha)) { $GitShortSha = "N/A" }
 $gitDirty = git -C $PaiemRoot status --porcelain 2>$null
-$WorkingTreeState = if ($gitDirty) { "dirty (uncommitted changes)" } else { "clean" }
+$WorkingTreeState = if ($LASTEXITCODE -ne 0) {
+    "unknown (not a valid Git repository)"
+} elseif ($gitDirty) {
+    "dirty (uncommitted changes)"
+} else {
+    "clean"
+}
+$ErrorActionPreference = $prevPref
 
 # 准备日志目录
 $LogDir = Join-Path $PaiemRoot "logs"

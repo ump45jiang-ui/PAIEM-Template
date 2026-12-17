@@ -76,7 +76,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\sync_mirror.ps1 -MirrorDir "<
 
 ## L3：零代码冷库语义检索（可选，约 3 分钟）
 
-`sync_mirror.ps1` 在每次同步时会自动过滤掉已废弃（`SUPERSEDED` / `REJECTED`）的旧方案，在 `PAIEM_Mirror\_Notebook_Bundles\` 下打包生成两份精简汇总文件：
+`sync_mirror.ps1` 在每次同步时会保留 `01_LEDGER.md` 中的全部历史台账（由卡片自身状态标签区分现行与已替代记录），并自动过滤单篇知识/规范文档头部标记为 `DEPRECATED` / `SUPERSEDED` / `REJECTED` 的旧文档，在 `PAIEM_Mirror\_Notebook_Bundles\` 下打包生成两份精简汇总文件：
 * `01_Knowledge_Bundle.md`
 * `02_Active_Projects_Bundle.md`
 

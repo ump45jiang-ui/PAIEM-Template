@@ -76,7 +76,7 @@ Copy the lightweight instructions from `Adapters/` into your Gemini Gem/Skill or
 
 ## L3: Zero-Code Cold Semantic Search (Optional, ~3 min)
 
-`sync_mirror.ps1` automatically packages active knowledge and project ledgers (filtering out `SUPERSEDED` / `REJECTED` noise) into two clean bundles inside `PAIEM_Mirror\_Notebook_Bundles\`:
+`sync_mirror.ps1` preserves full `01_LEDGER.md` history (relying on per-card status tags) while filtering out single-topic knowledge/spec docs whose headers are marked `DEPRECATED` / `SUPERSEDED` / `REJECTED`, packaging them into two clean bundles inside `PAIEM_Mirror\_Notebook_Bundles\`:
 * `01_Knowledge_Bundle.md`
 * `02_Active_Projects_Bundle.md`
 

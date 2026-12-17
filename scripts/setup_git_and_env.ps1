@@ -69,7 +69,7 @@ try {
         New-Item -ItemType Directory -Path $hooksDir -Force | Out-Null
     }
     $preCommitPath = Join-Path $hooksDir "pre-commit"
-    $hookContent = "#!/bin/sh`n# PAIEM_MANAGED_PRE_COMMIT`npowershell.exe -NoProfile -ExecutionPolicy Bypass -File `"scripts/scan_secrets.ps1`" -StagedOnly`nexit `$?`n"
+    $hookContent = "#!/bin/sh`n# PAIEM_MANAGED_PRE_COMMIT (Managed by PAIEM; do not add custom commands here)`npowershell.exe -NoProfile -ExecutionPolicy Bypass -File `"scripts/scan_secrets.ps1`" -StagedOnly`nexit `$?`n"
     $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 
     if (Test-Path -LiteralPath $preCommitPath) {
@@ -95,6 +95,11 @@ try {
     $ErrorActionPreference = $prevPref
 
     if (-not $hasCommit) {
+        Write-Host ">>> 首次提交前执行独立敏感信息扫描..." -ForegroundColor Cyan
+        & (Join-Path $ScriptDir "scan_secrets.ps1") -TargetDir $PaiemRoot
+        if ($LASTEXITCODE -ne 0) {
+            throw "敏感信息扫描未通过，已中止首次自动提交！"
+        }
         git add .
         git commit -m "chore: initialize PAIEM V3.1 Stable repository"
         if ($LASTEXITCODE -eq 0) {
