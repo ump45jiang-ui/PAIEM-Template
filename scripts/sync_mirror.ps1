@@ -4,6 +4,22 @@
 .DESCRIPTION
     1. 同步前强制运行 scan_secrets.ps1，发现疑似密钥立即中止。
     2. 对目标镜像路径做安全校验，严禁对盘符根目录或非专用目录执行 /MIR。
+
+# [V3.1.1 安全加固] 验证目标目录身份标记，防止 /MIR 误删非 PAIEM 目录
+$markerFile = Join-Path $MirrorDir ".paiem-mirror-id"
+if (Test-Path $MirrorDir) {
+    $existingItems = Get-ChildItem -Path $MirrorDir -Force -ErrorAction SilentlyContinue
+    $hasIdentity = (Test-Path $markerFile) -or (Test-Path (Join-Path $MirrorDir "AGENTS.md"))
+    if ($existingItems.Count -gt 0 -and -not $hasIdentity) {
+        throw "安全拦截：目标目录 [$MirrorDir] 非空且不含 .paiem-mirror-id 或 AGENTS.md 身份标记，已拒绝执行 /MIR 以防误删无关数据！"
+    }
+}
+if (-not $DryRun) {
+    if (-not (Test-Path $MirrorDir)) { New-Item -ItemType Directory -Path $MirrorDir -Force | Out-Null }
+    if (-not (Test-Path $markerFile)) {
+        "PAIEM_MIRROR_MARKER`nSource: $PaiemRoot`nCreated: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')" | Set-Content -Path $markerFile -Encoding UTF8
+    }
+}
     3. 支持 -DryRun (对应 robocopy /L 预演)，首次同步务必先加 -DryRun 检查！
     4. 排除 .git、logs 与 _Notebook_Bundles 后单向镜像至 Google Drive 专用目录。
     5. 自动将 Knowledge/ 与活跃项目台账/ACTIVE 方案打包为 2 份干净的 Notebook 汇总 Markdown，降低语义检索刷新摩擦。
@@ -23,6 +39,9 @@ $ErrorActionPreference = "Stop"
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $PaiemRoot = Split-Path -Parent $ScriptDir
+$GitShortSha = (git -C $PaiemRoot rev-parse --short HEAD 2>$null)
+if (-not $GitShortSha) { $GitShortSha = 'N/A' }
+
 $ScanScript = Join-Path $ScriptDir "scan_secrets.ps1"
 
 # --- 安全校验 1：防误删无辜目录 ---
@@ -61,6 +80,22 @@ if (!(Test-Path -LiteralPath $cleanMirror)) {
     }
 }
 
+
+# [V3.1.1 安全加固] 验证目标目录身份标记，防止 /MIR 误删非 PAIEM 目录
+$markerFile = Join-Path $MirrorDir ".paiem-mirror-id"
+if (Test-Path $MirrorDir) {
+    $existingItems = Get-ChildItem -Path $MirrorDir -Force -ErrorAction SilentlyContinue
+    $hasIdentity = (Test-Path $markerFile) -or (Test-Path (Join-Path $MirrorDir "AGENTS.md"))
+    if ($existingItems.Count -gt 0 -and -not $hasIdentity) {
+        throw "安全拦截：目标目录 [$MirrorDir] 非空且不含 .paiem-mirror-id 或 AGENTS.md 身份标记，已拒绝执行 /MIR 以防误删无关数据！"
+    }
+}
+if (-not $DryRun) {
+    if (-not (Test-Path $MirrorDir)) { New-Item -ItemType Directory -Path $MirrorDir -Force | Out-Null }
+    if (-not (Test-Path $markerFile)) {
+        "PAIEM_MIRROR_MARKER`nSource: $PaiemRoot`nCreated: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')" | Set-Content -Path $markerFile -Encoding UTF8
+    }
+}
 # --- 步骤 2：Robocopy 单向镜像 (排除 .git / logs / _Notebook_Bundles) ---
 Write-Host ">>> [2/3] 正在执行单向镜像 ($PaiemRoot -> $cleanMirror)..." -ForegroundColor Cyan
 $roboArgs = @(
@@ -68,7 +103,7 @@ $roboArgs = @(
     $cleanMirror,
     "/MIR",
     "/XD", ".git", "logs", "_Notebook_Bundles", ".vscode", ".idea", "node_modules", "__pycache__",
-    "/XF", "*.key", "*.pem", ".env", ".env.*", "*.log", "*.tmp",
+    "/XF", ".paiem-mirror-id", "*.key", "*.pem", ".env", ".env.*", "*.log", "*.tmp",
     "/R:2", "/W:2",
     "/NP", "/NDL",
     "/UNILOG+:$LogFile"
@@ -78,12 +113,76 @@ if ($DryRun) {
     Write-Host "[DryRun 模式] 仅预演 (/L)，不会改动任何目标文件！" -ForegroundColor Yellow
 }
 
+
+# [V3.1.1 安全加固] 验证目标目录身份标记，防止 /MIR 误删非 PAIEM 目录
+$markerFile = Join-Path $MirrorDir ".paiem-mirror-id"
+if (Test-Path $MirrorDir) {
+    $existingItems = Get-ChildItem -Path $MirrorDir -Force -ErrorAction SilentlyContinue
+    $hasIdentity = (Test-Path $markerFile) -or (Test-Path (Join-Path $MirrorDir "AGENTS.md"))
+    if ($existingItems.Count -gt 0 -and -not $hasIdentity) {
+        throw "安全拦截：目标目录 [$MirrorDir] 非空且不含 .paiem-mirror-id 或 AGENTS.md 身份标记，已拒绝执行 /MIR 以防误删无关数据！"
+    }
+}
+if (-not $DryRun) {
+    if (-not (Test-Path $MirrorDir)) { New-Item -ItemType Directory -Path $MirrorDir -Force | Out-Null }
+    if (-not (Test-Path $markerFile)) {
+        "PAIEM_MIRROR_MARKER`nSource: $PaiemRoot`nCreated: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')" | Set-Content -Path $markerFile -Encoding UTF8
+    }
+}
 & robocopy @roboArgs | Out-Null
 $rc = $LASTEXITCODE
+
+# [V3.1.1 安全加固] 验证目标目录身份标记，防止 /MIR 误删非 PAIEM 目录
+$markerFile = Join-Path $MirrorDir ".paiem-mirror-id"
+if (Test-Path $MirrorDir) {
+    $existingItems = Get-ChildItem -Path $MirrorDir -Force -ErrorAction SilentlyContinue
+    $hasIdentity = (Test-Path $markerFile) -or (Test-Path (Join-Path $MirrorDir "AGENTS.md"))
+    if ($existingItems.Count -gt 0 -and -not $hasIdentity) {
+        throw "安全拦截：目标目录 [$MirrorDir] 非空且不含 .paiem-mirror-id 或 AGENTS.md 身份标记，已拒绝执行 /MIR 以防误删无关数据！"
+    }
+}
+if (-not $DryRun) {
+    if (-not (Test-Path $MirrorDir)) { New-Item -ItemType Directory -Path $MirrorDir -Force | Out-Null }
+    if (-not (Test-Path $markerFile)) {
+        "PAIEM_MIRROR_MARKER`nSource: $PaiemRoot`nCreated: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')" | Set-Content -Path $markerFile -Encoding UTF8
+    }
+}
 # Robocopy 规范：0-7 属于正常/已复制/有差异；>= 8 表示发生严重错误
 if ($rc -ge 8) {
+
+# [V3.1.1 安全加固] 验证目标目录身份标记，防止 /MIR 误删非 PAIEM 目录
+$markerFile = Join-Path $MirrorDir ".paiem-mirror-id"
+if (Test-Path $MirrorDir) {
+    $existingItems = Get-ChildItem -Path $MirrorDir -Force -ErrorAction SilentlyContinue
+    $hasIdentity = (Test-Path $markerFile) -or (Test-Path (Join-Path $MirrorDir "AGENTS.md"))
+    if ($existingItems.Count -gt 0 -and -not $hasIdentity) {
+        throw "安全拦截：目标目录 [$MirrorDir] 非空且不含 .paiem-mirror-id 或 AGENTS.md 身份标记，已拒绝执行 /MIR 以防误删无关数据！"
+    }
+}
+if (-not $DryRun) {
+    if (-not (Test-Path $MirrorDir)) { New-Item -ItemType Directory -Path $MirrorDir -Force | Out-Null }
+    if (-not (Test-Path $markerFile)) {
+        "PAIEM_MIRROR_MARKER`nSource: $PaiemRoot`nCreated: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')" | Set-Content -Path $markerFile -Encoding UTF8
+    }
+}
     Write-Host "[ERROR] Robocopy 同步失败，退出码：$rc。请检查日志：$LogFile" -ForegroundColor Red
     exit $rc
+}
+
+# [V3.1.1 安全加固] 验证目标目录身份标记，防止 /MIR 误删非 PAIEM 目录
+$markerFile = Join-Path $MirrorDir ".paiem-mirror-id"
+if (Test-Path $MirrorDir) {
+    $existingItems = Get-ChildItem -Path $MirrorDir -Force -ErrorAction SilentlyContinue
+    $hasIdentity = (Test-Path $markerFile) -or (Test-Path (Join-Path $MirrorDir "AGENTS.md"))
+    if ($existingItems.Count -gt 0 -and -not $hasIdentity) {
+        throw "安全拦截：目标目录 [$MirrorDir] 非空且不含 .paiem-mirror-id 或 AGENTS.md 身份标记，已拒绝执行 /MIR 以防误删无关数据！"
+    }
+}
+if (-not $DryRun) {
+    if (-not (Test-Path $MirrorDir)) { New-Item -ItemType Directory -Path $MirrorDir -Force | Out-Null }
+    if (-not (Test-Path $markerFile)) {
+        "PAIEM_MIRROR_MARKER`nSource: $PaiemRoot`nCreated: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')" | Set-Content -Path $markerFile -Encoding UTF8
+    }
 }
 Write-Host ("[OK] Robocopy 完成 (退出码: {0})，详细日志：{1}" -f $rc, $LogFile) -ForegroundColor Green
 
@@ -101,7 +200,7 @@ if (-not $SkipBundles) {
         $sb = New-Object System.Text.StringBuilder
         $nowStr = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
         [void]$sb.AppendLine("# $Title")
-        [void]$sb.AppendLine("> 自动生成时间：$nowStr | 来源主库：C:\PAIEM (仅用于只读语义检索，核实请回本地原文)")
+        [void]$sb.AppendLine("> 自动生成时间：$nowStr | 来源主库：$PaiemRoot (Commit: $GitShortSha) (仅用于只读语义检索，核实请回本地原文)")
         [void]$sb.AppendLine("")
 
         $included = 0
@@ -109,7 +208,7 @@ if (-not $SkipBundles) {
             $raw = Get-Content -LiteralPath $f.FullName -Raw -Encoding UTF8 -ErrorAction SilentlyContinue
             if ([string]::IsNullOrWhiteSpace($raw)) { continue }
             # 过滤已废弃或已被替代的旧方案文档，防僵尸记忆污染
-            if ($raw -match '(?m)当前状态.*?`(DEPRECATED|SUPERSEDED)`') { continue }
+            if ($raw -match '(?m)(?:当前状态|status)\s*[:：].*?\b(DEPRECATED|SUPERSEDED|REJECTED)\b') { continue }
 
             $relPath = $f.FullName.Substring($PaiemRoot.Length).TrimStart('\')
             [void]$sb.AppendLine("---")

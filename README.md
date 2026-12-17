@@ -79,6 +79,16 @@ powershell -ExecutionPolicy Bypass -File .\scripts\new_project.ps1 -Id PRJ-001 -
 
 ---
 
+## Design Trade-offs & Known Limitations
+
+PAIEM intentionally optimizes for **solo developer ROI** (low maintenance, zero servers, 10-year plain-text portability) rather than enterprise infrastructure:
+* **Soft Rules + Hard Fallbacks**: R0–R4 levels in `AGENTS.md` are prompt-level governance rules, not OS-level sandboxing. Hard safety relies on your local CLI approval prompts, Git commit history, and the `pre-commit` hook (never bypass with `--no-verify`).
+* **Prompt Injection Boundary**: External web snippets, logs, and `INBOX.md` proposals are explicitly treated as untrusted **Data**, never executable instructions.
+* **Single-Writer Assumption**: Designed for one active local CLI writer at a time; heavy multi-process file locks and transactional DBs are intentionally omitted to avoid over-engineering.
+* **Mirror != Backup**: One-way cloud mirroring propagates deletions; true disaster recovery relies on your private Git remote and periodic offline backups of large assets.
+
+---
+
 ## AI Collaboration Note
 
 This template was built using a **Human-in-the-Loop, multi-AI workflow**:
