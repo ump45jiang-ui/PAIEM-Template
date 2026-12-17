@@ -69,19 +69,23 @@ try {
         New-Item -ItemType Directory -Path $hooksDir -Force | Out-Null
     }
     $preCommitPath = Join-Path $hooksDir "pre-commit"
-    $hookContent = "#!/bin/sh`npowershell.exe -NoProfile -ExecutionPolicy Bypass -File `"scripts/scan_secrets.ps1`" -StagedOnly`nexit `$?`n"
+    $hookContent = "#!/bin/sh`n# PAIEM_MANAGED_PRE_COMMIT`npowershell.exe -NoProfile -ExecutionPolicy Bypass -File `"scripts/scan_secrets.ps1`" -StagedOnly`nexit `$?`n"
     $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 
     if (Test-Path -LiteralPath $preCommitPath) {
         $existingHook = Get-Content -LiteralPath $preCommitPath -Raw -Encoding UTF8 -ErrorAction SilentlyContinue
-        if ($existingHook -notmatch 'scan_secrets\.ps1') {
-            $bakPath = "$preCommitPath.bak.$(Get-Date -Format 'yyyyMMddHHmmss')"
-            Copy-Item -LiteralPath $preCommitPath -Destination $bakPath -Force
-            Write-Host "[WARN] 检测到已有自定义 pre-commit 钩子，已自动备份至：$bakPath" -ForegroundColor Yellow
+        if ($existingHook -match 'PAIEM_MANAGED_PRE_COMMIT') {
+            [System.IO.File]::WriteAllText($preCommitPath, $hookContent, $utf8NoBom)
+            Write-Host "[OK] 已更新 PAIEM 托管的 Git pre-commit 敏感信息拦截钩子。" -ForegroundColor Green
+        } else {
+            Write-Host "[WARN] 检测到已有自定义 pre-commit 钩子，已完整保留且未覆盖！" -ForegroundColor Yellow
+            Write-Host "       请手动将以下调用追加到你的 .git/hooks/pre-commit 中：" -ForegroundColor Yellow
+            Write-Host '       powershell.exe -NoProfile -ExecutionPolicy Bypass -File "scripts/scan_secrets.ps1" -StagedOnly || exit 1' -ForegroundColor Yellow
         }
+    } else {
+        [System.IO.File]::WriteAllText($preCommitPath, $hookContent, $utf8NoBom)
+        Write-Host "[OK] 已安装 Git pre-commit 敏感信息拦截钩子。" -ForegroundColor Green
     }
-    [System.IO.File]::WriteAllText($preCommitPath, $hookContent, $utf8NoBom)
-    Write-Host "[OK] 已安装 Git pre-commit 敏感信息拦截钩子。" -ForegroundColor Green
 
     # 5. 安全检查是否已有首次提交（避免空仓库报红字）
     $prevPref = $ErrorActionPreference

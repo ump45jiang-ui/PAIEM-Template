@@ -40,7 +40,9 @@ function Test-PaiemMirrorTarget {
         throw "安全拦截：目标目录名 ('$leafName') 必须包含 'PAIEM' 或 'Mirror'，防止 /MIR 误删无关目录。"
     }
 
-    if ($TargetPath.ToLowerInvariant().StartsWith($ExpectedSource.ToLowerInvariant())) {
+    $normTarget = $TargetPath.ToLowerInvariant()
+    $normSource = $ExpectedSource.ToLowerInvariant()
+    if ($normTarget -eq $normSource -or $normTarget.StartsWith($normSource + [System.IO.Path]::DirectorySeparatorChar)) {
         throw "安全拦截：镜像目录不能位于本地主库 ($ExpectedSource) 内部！"
     }
 
@@ -152,7 +154,7 @@ if (-not $SkipBundles) {
             # 仅对单篇规范/知识文档检查前 20 行元数据头，过滤整篇已废弃或被替代的旧文档。
             if ($f.Name -ine "01_LEDGER.md") {
                 $headerLines = ($raw -split "`r?`n" | Select-Object -First 20) -join "`n"
-                if ($headerLines -match '(?m)(?:当前状态|状态|status)\s*[:：].*?\b(DEPRECATED|SUPERSEDED|REJECTED)\b') {
+                if ($headerLines -match '(?m)(?:当前状态|状态|status)\*{0,2}\s*[:：].*?\b(DEPRECATED|SUPERSEDED|REJECTED)\b') {
                     continue
                 }
             }
